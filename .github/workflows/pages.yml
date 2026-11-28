@@ -1,0 +1,54 @@
+name: Publish Lovecember
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: Check calendar client
+        run: node --test tests/api.test.mjs
+      - name: Configure public database connection
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          url = os.environ['SUPABASE_URL'].strip().rstrip('/')
+          key = os.environ['SUPABASE_PUBLISHABLE_KEY'].strip()
+          if not re.fullmatch(r'https://[a-z0-9-]+\.supabase\.co', url):
+              raise SystemExit('Set SUPABASE_URL to https://<project-ref>.supabase.co')
+          if not re.fullmatch(r'sb_publishable_[A-Za-z0-9_-]+', key):
+              raise SystemExit('Set SUPABASE_PUBLISHABLE_KEY to the Supabase publishable key')
+          config = json.dumps({'url': url, 'publishableKey': key})
+          Path('site/config.mjs').write_text(f'export const database = {config};\n', encoding='utf-8')
+          PY
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment

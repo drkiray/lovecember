@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#271317">
+  <meta name="description" content="Lovecember Advelendar — декабрьский календарь для двоих.">
+  <title>Lovecember Advelendar</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <main>
+    <section class="splash" id="splash" aria-labelledby="splash-title">
+      <div class="postcard">
+        <p class="splash-date">Декабрь 2026</p>
+        <div class="gift-scene" aria-hidden="true">
+          <span class="star star-one">✦</span><span class="star star-two">✧</span>
+          <span class="star star-three">✦</span><span class="star star-four">✧</span>
+          <div class="gift-shadow"></div>
+          <div class="gift-box">
+            <div class="gift-lid"></div><div class="gift-band"></div>
+            <div class="gift-bow"><i></i><i></i><b></b></div>
+            <span class="gift-tag">М<span>♥</span></span>
+          </div>
+        </div>
+        <h1 id="splash-title" class="wordmark">Lovecember <em>Advelendar</em></h1>
+        <p class="splash-copy">Марго, этот декабрь — наш.</p>
+        <button type="button" class="primary" id="enter">Открыть календарь <span aria-hidden="true">↗</span></button>
+      </div>
+    </section>
+
+    <section id="calendar-screen" class="calendar-screen" aria-labelledby="month-title" hidden>
+      <header class="topbar">
+        <div class="brand">Lovecember <em>Advelendar</em></div>
+        <button type="button" class="text-button" id="connect" hidden>Войти</button>
+      </header>
+      <div class="calendar-content">
+        <div class="calendar-heading">
+          <p class="year">2026</p>
+          <h1 id="month-title" tabindex="-1">Декабрь<span aria-hidden="true">✦</span></h1>
+          <p class="calendar-copy">Оставьте друг другу маленькие сюрпризы.</p>
+        </div>
+        <p id="notice" class="notice" role="status" hidden></p>
+        <div class="calendar" aria-label="Декабрь 2026">
+          <div class="weekdays" aria-hidden="true">
+            <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+          </div>
+          <div id="days" class="days"></div>
+        </div>
+        <ul class="legend" aria-label="Состояния подарка">
+          <li><i class="legend-empty" aria-hidden="true"></i> Пусто</li>
+          <li><i class="legend-sealed" aria-hidden="true"></i> Запечатан</li>
+          <li><i class="legend-opened" aria-hidden="true">♥</i> Открыт</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+    <div class="sheet-content">
+      <button type="button" class="close" id="close-sheet" aria-label="Закрыть">×</button>
+      <p id="sheet-date" class="sheet-date" hidden></p>
+      <h2 id="sheet-title" tabindex="-1"></h2>
+      <p id="sheet-copy" class="sheet-copy" hidden></p>
+      <p id="revealed-gift" class="revealed-gift" hidden></p>
+      <form id="access-form" hidden>
+        <label for="access-key">Ключ календаря</label>
+        <input id="access-key" type="password" required autocapitalize="off" autocomplete="off" spellcheck="false">
+        <button class="primary" type="submit">Войти <span aria-hidden="true">↗</span></button>
+      </form>
+      <form id="gift-form" hidden>
+        <label for="gift" class="visually-hidden">Подарок одной строкой</label>
+        <input id="gift" type="text" name="gift" required maxlength="160" autocomplete="off" placeholder="Например, ужин при свечах">
+        <button class="primary" type="submit">Запечатать <span aria-hidden="true">♥</span></button>
+      </form>
+      <button class="primary" id="sheet-done" type="button" hidden>К календарю</button>
+      <button class="primary" id="sheet-retry" type="button" hidden>Попробовать ещё раз</button>
+      <p id="sheet-error" class="sheet-error" role="alert" hidden></p>
+    </div>
+  </dialog>
+</body>
+</html>
