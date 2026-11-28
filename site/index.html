@@ -33,7 +33,10 @@
     <section id="calendar-screen" class="calendar-screen" aria-labelledby="month-title" hidden>
       <header class="topbar">
         <div class="brand">Lovecember <em>Advelendar</em></div>
-        <button type="button" class="text-button" id="connect" hidden>Войти</button>
+        <div class="topbar-actions">
+          <button type="button" class="text-button music-toggle" id="music-toggle" aria-pressed="false"><span aria-hidden="true">♪</span> Музыка</button>
+          <button type="button" class="text-button" id="connect" hidden>Войти</button>
+        </div>
       </header>
       <div class="calendar-content">
         <div class="calendar-heading">
@@ -57,17 +60,30 @@
     </section>
   </main>
 
+  <audio id="soundtrack" src="./a-whole-new-world.mp3" preload="none" loop></audio>
   <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
     <div class="sheet-content">
       <button type="button" class="close" id="close-sheet" aria-label="Закрыть">×</button>
+      <button type="button" class="text-button music-toggle sheet-music-toggle" aria-pressed="false"><span aria-hidden="true">♪</span> Музыка</button>
       <p id="sheet-date" class="sheet-date" hidden></p>
       <h2 id="sheet-title" tabindex="-1"></h2>
       <p id="sheet-copy" class="sheet-copy" hidden></p>
-      <p id="revealed-gift" class="revealed-gift" hidden></p>
+      <div id="gift-card" class="revealed-gift" hidden>
+        <p id="revealed-gift"></p>
+        <button class="remove-gift" id="remove-gift" type="button" aria-label="Удалить подарок" title="Удалить подарок" hidden>×</button>
+      </div>
       <form id="access-form" hidden>
-        <label for="access-key">Ключ календаря</label>
-        <input id="access-key" type="password" required autocapitalize="off" autocomplete="off" spellcheck="false">
-        <button class="primary" type="submit">Войти <span aria-hidden="true">↗</span></button>
+        <div id="legacy-access" hidden>
+          <label for="access-key">Прежний ключ</label>
+          <input id="access-key" type="password" autocapitalize="off" autocomplete="off" spellcheck="false">
+        </div>
+        <label for="access-pin">ПИН-код</label>
+        <input id="access-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off">
+        <div id="confirm-access" hidden>
+          <label for="confirm-pin">Повторите ПИН-код</label>
+          <input id="confirm-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off">
+        </div>
+        <button class="primary" id="access-submit" type="submit">Войти</button>
       </form>
       <form id="gift-form" hidden>
         <label for="gift" class="visually-hidden">Подарок одной строкой</label>

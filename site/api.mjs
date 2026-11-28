@@ -4,12 +4,16 @@ export function isAccessKey(value) {
   return typeof value === 'string' && /^[0-9a-f]{64}$/i.test(value);
 }
 
+export function isPin(value) {
+  return typeof value === 'string' && /^[0-9]{4}$/.test(value);
+}
+
 export function createCalendarClient({ url, publishableKey }) {
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url)
     || !/^sb_publishable_[\w-]+$/.test(publishableKey)) return null;
   const endpoint = new URL('/rest/v1/rpc/lovecember_calendar', url).href;
 
-  async function request(accessKey, action, targetDay, giftText) {
+  async function request(accessKey, action, targetDay, fields) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
@@ -17,10 +21,10 @@ export function createCalendarClient({ url, publishableKey }) {
         method: 'POST',
         headers: { apikey: publishableKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          access_key: accessKey.toLowerCase(),
+          access_key: accessKey?.toLowerCase() ?? null,
           action,
           target_day: targetDay,
-          gift_text: giftText,
+          ...fields,
         }),
         cache: 'no-store',
         signal: controller.signal,
@@ -41,8 +45,11 @@ export function createCalendarClient({ url, publishableKey }) {
   }
 
   return {
+    accessStatus: () => request(null, 'access_status'),
+    setPin: (pin, previousKey) => request(previousKey, 'set_pin', undefined, { new_pin: pin }),
     list: (key) => request(key, 'list'),
-    seal: (key, day, gift) => request(key, 'seal', day, gift.trim()),
-    open: (key, day) => request(key, 'open', day),
+    seal: (key, day, gift) => request(key, 'seal', day, { gift_text: gift.trim() }),
+    open: (key, day, giftId) => request(key, 'open', day, { expected_gift_id: giftId }),
+    remove: (key, day, giftId) => request(key, 'delete', day, { expected_gift_id: giftId }),
   };
 }
