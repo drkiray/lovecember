@@ -125,7 +125,7 @@ BEGIN
 
   response := public.lovecember_calendar(test_key, 'open', 7, expected_gift_id => original_id);
   IF response IS DISTINCT FROM jsonb_build_object(
-    'day', 7, 'status', 'opened', 'gift', 'Ужин при свечах', 'gift_id', original_id
+    'day', 7, 'status', 'opened', 'gift', 'Ужин при свечах', 'gift_id', original_id, 'completed', false, 'author', NULL
   ) THEN
     RAISE EXCEPTION 'Opening must reveal the original gift: %', response;
   END IF;
@@ -144,6 +144,21 @@ BEGIN
   EXCEPTION WHEN SQLSTATE 'PT401' THEN NULL;
   END;
 
+  PERFORM public.lovecember_calendar(test_key, 'assign_author', 7, expected_gift_id => original_id, gift_author => 'margo');
+  IF NOT public.lovecember_calendar(test_key, 'mine', gift_author => 'margo') @> '[{"day":7,"gift":"Ужин при свечах"}]'::jsonb THEN
+    RAISE EXCEPTION 'An old opened gift must be assignable to its author';
+  END IF;
+  BEGIN
+    PERFORM public.lovecember_calendar(test_key, 'assign_author', 7, expected_gift_id => original_id, gift_author => 'owner');
+    RAISE EXCEPTION 'An assigned gift could be claimed again';
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
+  END;
+
+  response := public.lovecember_calendar(test_key, 'complete', 7, expected_gift_id => original_id);
+  IF response->>'completed' <> 'true' OR NOT public.lovecember_calendar(test_key, 'list') @> '[{"day":7,"completed":true}]'::jsonb THEN
+    RAISE EXCEPTION 'Completion must be shared on the calendar';
+  END IF;
+
   response := public.lovecember_calendar(test_key, 'delete', 7, expected_gift_id => original_id);
   IF response IS DISTINCT FROM '{"day":7,"status":"empty","gift":null}'::jsonb
     OR public.lovecember_calendar(test_key, 'list') @> '[{"day":7}]'::jsonb THEN
@@ -154,7 +169,10 @@ BEGIN
     RAISE EXCEPTION 'A retry is safe after the gift is already gone';
   END IF;
 
-  PERFORM public.lovecember_calendar(test_key, 'seal', 7, 'Ужин при свечах');
+  PERFORM public.lovecember_calendar(test_key, 'seal', 7, 'Ужин при свечах', gift_author => 'owner');
+  IF NOT public.lovecember_calendar(test_key, 'mine', gift_author => 'owner') @> '[{"day":7,"gift":"Ужин при свечах"}]'::jsonb OR public.lovecember_calendar(test_key, 'mine', gift_author => 'margo') @> '[{"day":7}]'::jsonb THEN
+    RAISE EXCEPTION 'Personal lists must contain only the selected author';
+  END IF;
   BEGIN
     PERFORM public.lovecember_calendar(test_key, 'open', 7, expected_gift_id => original_id);
     RAISE EXCEPTION 'A stale open unwrapped the replacement gift';

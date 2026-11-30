@@ -48,7 +48,10 @@ export function createCalendarClient({ url, publishableKey }) {
     accessStatus: () => request(null, 'access_status'),
     setPin: (pin, previousKey) => request(previousKey, 'set_pin', undefined, { new_pin: pin }),
     list: (key) => request(key, 'list'),
-    seal: (key, day, gift) => request(key, 'seal', day, { gift_text: gift.trim() }),
+    seal: (key, day, gift, author) => request(key, 'seal', day, { gift_text: gift.trim(), gift_author: author }),
+    mine: (key, author) => request(key, 'mine', undefined, { gift_author: author }),
+    assignAuthor: (key, day, giftId, author) => request(key, 'assign_author', day, { expected_gift_id: giftId, gift_author: author }),
+    complete: (key, day, giftId) => request(key, 'complete', day, { expected_gift_id: giftId }),
     open: (key, day, giftId) => request(key, 'open', day, { expected_gift_id: giftId }),
     remove: (key, day, giftId) => request(key, 'delete', day, { expected_gift_id: giftId }),
   };

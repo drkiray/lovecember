@@ -28,6 +28,15 @@ const giftForm = get('gift-form');
 const giftInput = get('gift');
 const done = get('sheet-done');
 const retry = get('sheet-retry');
+const authorSelect = get('author');
+const giftAuthor = get('gift-author');
+const personalList = get('personal-list');
+const completeGift = get('complete-gift');
+const assignAuthor = get('assign-author');
+let assignAction;
+let completionAction;
+try { authorSelect.value = localStorage.getItem('lovecember-author') || ''; } catch {}
+authorSelect.addEventListener('change', () => { try { localStorage.setItem('lovecember-author', authorSelect.value); } catch {} });
 
 const client = createCalendarClient(database);
 const storageKey = 'lovecember-pin';
@@ -99,9 +108,11 @@ function updateCalendar() {
     const day = Number(button.dataset.day);
     const status = entries.get(day)?.status ?? 'empty';
     button.dataset.status = status;
-    button.lastChild.textContent = status === 'sealed' ? '✦' : status === 'opened' ? '♥' : '';
+    const completed = entries.get(day)?.completed;
+    button.lastChild.textContent = completed ? '✓' : status === 'sealed' ? '✦' : status === 'opened' ? '♥' : '';
+    button.classList.toggle('completed', Boolean(completed));
     button.disabled = !client;
-    button.setAttribute('aria-label', `${day} декабря, ${weekdayNames[day % 7]}, ${descriptions[status]}`);
+    button.setAttribute('aria-label', `${day} декабря, ${weekdayNames[day % 7]}, ${descriptions[status]}${completed ? ', выполнено' : ''}`);
     if (isDecember && today.getDate() === day) button.setAttribute('aria-current', 'date');
     else button.removeAttribute('aria-current');
   }
@@ -110,6 +121,12 @@ function updateCalendar() {
 }
 
 function showSheet({ title, date, copy, gift, form, canFinish, onRetry, onRemove }) {
+  personalList.hidden = true;
+  personalList.replaceChildren();
+  completeGift.hidden = true;
+  assignAuthor.hidden = true;
+  assignAction = undefined;
+  completionAction = undefined;
   display(sheetDate, date);
   sheetTitle.textContent = title;
   display(sheetCopy, copy);
@@ -196,6 +213,7 @@ function showDay(day) {
   if (entry?.status === 'opened') return showGift(entry, true);
   if (entry?.status === 'sealed') return unwrap(day, entry.gift_id);
   giftInput.value = '';
+  giftAuthor.value = authorSelect.value;
   showSheet({
     title: 'Что в подарке?',
     date: `${day} декабря`,
@@ -212,8 +230,76 @@ function showGift(entry, canRemove = false) {
     canFinish: true,
     onRemove: canRemove && entry.gift_id ? () => deleteGift(entry) : undefined,
   });
+  assignAuthor.hidden = Boolean(entry.author);
+  assignAction = () => assignGiftAuthor(entry);
+  completeGift.hidden = Boolean(entry.completed);
+  completionAction = () => markCompleted(entry);
   giftCard.classList.remove('unwrapped');
   requestAnimationFrame(() => giftCard.classList.add('unwrapped'));
+}
+
+
+
+function assignGiftAuthor(entry) {
+  if (!authorSelect.value) {
+    display(sheetError, 'Сначала выберите себя в календаре: Я или Марго.');
+    return;
+  }
+  withRequest(async () => {
+    try {
+      const updated = await client.assignAuthor(accessPin, entry.day, entry.gift_id, authorSelect.value);
+      entries.set(entry.day, updated);
+      updateCalendar();
+      showGift(updated, true);
+    } catch (error) {
+      if (error.code === 'PT401') return loseAccess();
+      display(sheetError, error.code === 'PT409' ? 'Автор уже указан или подарок изменился. Откройте дату снова.' : 'Не удалось сохранить автора. Попробуйте ещё раз.');
+    }
+  });
+}
+
+function markCompleted(entry) {
+  if (pending) return;
+  withRequest(async () => {
+    try {
+      const updated = await client.complete(accessPin, entry.day, entry.gift_id);
+      entries.set(entry.day, updated);
+      updateCalendar();
+      showGift(updated, true);
+    } catch (error) {
+      if (error.code === 'PT401') return loseAccess();
+      display(sheetError, error.code === 'PT409' ? 'Подарок изменился. Откройте дату снова.' : 'Не удалось сохранить отметку. Попробуйте ещё раз.');
+    }
+  });
+}
+
+function showPersonalList() {
+  if (!accessPin) return openAccess(get('my-gifts'));
+  if (!authorSelect.value) {
+    display(notice, 'Сначала выберите, кто вы: Я или Марго.');
+    authorSelect.focus();
+    return;
+  }
+  returnFocus = get('my-gifts');
+  const author = authorSelect.value;
+  showSheet({ title: 'Загружаем ваши подарки…' });
+  withRequest(async () => {
+    try {
+      const gifts = await client.mine(accessPin, author);
+      showSheet({ title: 'Мои подарки', copy: gifts.length ? '' : 'Здесь появятся подарки, которые вы запишете.', canFinish: true });
+      personalList.hidden = false;
+      for (const gift of gifts) {
+        const row = document.createElement('p');
+        const date = document.createElement('strong');
+        date.textContent = `${gift.day} декабря${gift.completed ? ' ✓' : ''} — `;
+        row.append(date, document.createTextNode(gift.gift));
+        personalList.append(row);
+      }
+    } catch (error) {
+      if (error.code === 'PT401') return loseAccess();
+      showSheet({ title: 'Список недоступен', copy: 'Проверьте связь и попробуйте ещё раз.', canFinish: true });
+    }
+  });
 }
 
 function deleteGift({ day, gift_id: giftId }) {
@@ -271,7 +357,7 @@ async function withRequest(task) {
   pending = true;
   refreshSequence++;
   sheet.setAttribute('aria-busy', 'true');
-  const disabled = [get('close-sheet'), done, removeGift, ...sheet.querySelectorAll('button[type="submit"]')];
+  const disabled = [get('close-sheet'), done, removeGift, completeGift, assignAuthor, ...sheet.querySelectorAll('button[type="submit"]')];
   for (const item of disabled) item.disabled = true;
   try {
     await task();
@@ -355,15 +441,21 @@ accessForm.addEventListener('submit', (event) => {
 giftForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const gift = giftInput.value.trim();
+  if (!giftAuthor.value) {
+    display(sheetError, 'Выберите, кто оставляет подарок.');
+    return;
+  }
   if (!gift) {
     display(sheetError, 'Введите подарок.');
     return;
   }
   const day = selectedDay;
+  authorSelect.value = giftAuthor.value;
+  authorSelect.dispatchEvent(new Event('change'));
   display(sheetError);
   withRequest(async () => {
     try {
-      const entry = await client.seal(accessPin, day, gift);
+      const entry = await client.seal(accessPin, day, gift, authorSelect.value);
       entries.set(day, entry);
       giftInput.value = '';
       updateCalendar();
@@ -424,6 +516,9 @@ get('close-sheet').addEventListener('click', () => sheet.close());
 done.addEventListener('click', () => sheet.close());
 retry.addEventListener('click', () => retryAction?.());
 removeGift.addEventListener('click', () => removeAction?.());
+completeGift.addEventListener('click', () => completionAction?.());
+assignAuthor.addEventListener('click', () => assignAction?.());
+get('my-gifts').addEventListener('click', showPersonalList);
 sheet.addEventListener('cancel', (event) => {
   if (pending) event.preventDefault();
 });
@@ -432,6 +527,9 @@ sheet.addEventListener('close', () => {
   giftInput.value = '';
   display(giftOutput);
   giftCard.hidden = true;
+  personalList.replaceChildren();
+  personalList.hidden = true;
+  completionAction = undefined;
   removeAction = undefined;
   returnFocus?.focus({ preventScroll: true });
 });

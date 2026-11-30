@@ -389,3 +389,12 @@ h1:focus, h2:focus { outline: none; }
   .day { transition: none; }
   .unwrapped { animation: none; }
 }
+
+.profile-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin: 1rem 0; }
+.profile-bar label { font-size: .85rem; }
+.profile-bar select, #gift-author { color: #f7e6d3; background: #482129; border: 1px solid #b7936c; border-radius: .6rem; padding: .55rem; font: inherit; }
+#gift-author { width: 100%; margin: .4rem 0 1rem; }
+.day.completed .day-mark { color: #f7d492; font-weight: bold; }
+.personal-list { text-align: left; max-height: 40vh; overflow-y: auto; margin: 1rem 0; }
+.personal-list p { padding: .65rem 0; border-bottom: 1px solid #a78068; overflow-wrap: anywhere; }
+#complete-gift { margin-bottom: .7rem; }

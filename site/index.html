@@ -39,6 +39,11 @@
         </div>
       </header>
       <div class="calendar-content">
+        <div class="profile-bar">
+          <label for="author">Кто вы?</label>
+          <select id="author"><option value="">Выберите</option><option value="owner">Я</option><option value="margo">Марго</option></select>
+          <button type="button" class="text-button" id="my-gifts">Мои подарки</button>
+        </div>
         <div class="calendar-heading">
           <p class="year">2026</p>
           <h1 id="month-title" tabindex="-1">Декабрь<span aria-hidden="true">✦</span></h1>
@@ -86,10 +91,15 @@
         <button class="primary" id="access-submit" type="submit">Войти</button>
       </form>
       <form id="gift-form" hidden>
+        <label for="gift-author">Кто оставляет подарок?</label>
+        <select id="gift-author" required><option value="">Выберите</option><option value="owner">Я</option><option value="margo">Марго</option></select>
         <label for="gift" class="visually-hidden">Подарок одной строкой</label>
         <input id="gift" type="text" name="gift" required maxlength="160" autocomplete="off" placeholder="Например, ужин при свечах">
         <button class="primary" type="submit">Запечатать <span aria-hidden="true">♥</span></button>
       </form>
+      <button class="text-button" id="assign-author" type="button" hidden>Добавить в мой список</button>
+      <div id="personal-list" class="personal-list" hidden></div>
+      <button class="primary" id="complete-gift" type="button" hidden>Выполнено ✓</button>
       <button class="primary" id="sheet-done" type="button" hidden>К календарю</button>
       <button class="primary" id="sheet-retry" type="button" hidden>Попробовать ещё раз</button>
       <p id="sheet-error" class="sheet-error" role="alert" hidden></p>

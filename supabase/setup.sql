@@ -20,18 +20,24 @@ CREATE TABLE IF NOT EXISTS lovecember_private.gifts (
 ALTER TABLE lovecember_private.gifts
   ADD COLUMN IF NOT EXISTS gift_id uuid NOT NULL DEFAULT gen_random_uuid();
 
+ALTER TABLE lovecember_private.gifts
+  ADD COLUMN IF NOT EXISTS author text CHECK (author IN ('owner', 'margo')),
+  ADD COLUMN IF NOT EXISTS completed boolean NOT NULL DEFAULT false;
+
 REVOKE ALL ON ALL TABLES IN SCHEMA lovecember_private FROM PUBLIC, anon, authenticated;
 
 -- Replace the previous signature while keeping its named arguments compatible.
 DROP FUNCTION IF EXISTS public.lovecember_calendar(text, text, integer, text);
 DROP FUNCTION IF EXISTS public.lovecember_calendar(text, text, integer, text, uuid);
+DROP FUNCTION IF EXISTS public.lovecember_calendar(text, text, integer, text, uuid, text);
 CREATE OR REPLACE FUNCTION public.lovecember_calendar(
   access_key text,
   action text,
   target_day integer DEFAULT NULL,
   gift_text text DEFAULT NULL,
   expected_gift_id uuid DEFAULT NULL,
-  new_pin text DEFAULT NULL
+  new_pin text DEFAULT NULL,
+  gift_author text DEFAULT NULL
 ) RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -88,10 +94,19 @@ BEGIN
         'day', day,
         'status', CASE WHEN opened_at IS NULL THEN 'sealed' ELSE 'opened' END,
         'gift', CASE WHEN opened_at IS NOT NULL THEN gift END,
-        'gift_id', gift_id
+        'gift_id', gift_id,
+        'completed', completed,
+        'author', author
       ) ORDER BY day)
       FROM lovecember_private.gifts
     ), '[]'::jsonb);
+  END IF;
+
+  IF action = 'mine' THEN
+    IF gift_author IS NULL OR gift_author NOT IN ('owner', 'margo') THEN
+      RAISE SQLSTATE 'PT400' USING MESSAGE = 'Choose an author';
+    END IF;
+    RETURN COALESCE((SELECT jsonb_agg(jsonb_build_object('day', day, 'gift', gift, 'completed', completed) ORDER BY day) FROM lovecember_private.gifts WHERE author = gift_author), '[]'::jsonb);
   END IF;
 
   IF target_day IS NULL OR target_day NOT BETWEEN 1 AND 31 THEN
@@ -105,7 +120,10 @@ BEGIN
       RAISE SQLSTATE 'PT400' USING MESSAGE = 'A gift must be one nonempty line of up to 160 characters';
     END IF;
 
-    INSERT INTO lovecember_private.gifts (day, gift) VALUES (target_day, clean_gift)
+    IF gift_author IS NOT NULL AND gift_author NOT IN ('owner', 'margo') THEN
+      RAISE SQLSTATE 'PT400' USING MESSAGE = 'Invalid author';
+    END IF;
+    INSERT INTO lovecember_private.gifts (day, gift, author) VALUES (target_day, clean_gift, gift_author)
     ON CONFLICT (day) DO NOTHING;
     IF NOT FOUND THEN
       RAISE SQLSTATE 'PT409' USING MESSAGE = 'This day already has a gift';
@@ -128,7 +146,30 @@ BEGIN
       END IF;
       RAISE SQLSTATE 'PT404' USING MESSAGE = 'This day has no gift';
     END IF;
-    RETURN jsonb_build_object('day', entry.day, 'status', 'opened', 'gift', entry.gift, 'gift_id', entry.gift_id);
+    RETURN jsonb_build_object('day', entry.day, 'status', 'opened', 'gift', entry.gift, 'gift_id', entry.gift_id, 'completed', entry.completed, 'author', entry.author);
+  END IF;
+
+  IF action = 'assign_author' THEN
+    IF expected_gift_id IS NULL OR gift_author IS NULL OR gift_author NOT IN ('owner', 'margo') THEN
+      RAISE SQLSTATE 'PT400' USING MESSAGE = 'Choose an author';
+    END IF;
+    UPDATE lovecember_private.gifts SET author = gift_author
+    WHERE day = target_day AND gift_id = expected_gift_id AND author IS NULL AND opened_at IS NOT NULL RETURNING * INTO entry;
+    IF NOT FOUND THEN RAISE SQLSTATE 'PT409' USING MESSAGE = 'Gift changed or already has an author'; END IF;
+    RETURN jsonb_build_object('day', entry.day, 'status', 'opened', 'gift', entry.gift, 'gift_id', entry.gift_id, 'completed', entry.completed, 'author', entry.author);
+  END IF;
+
+  IF action = 'complete' THEN
+    IF expected_gift_id IS NULL THEN
+      RAISE SQLSTATE 'PT400' USING MESSAGE = 'Missing gift identifier';
+    END IF;
+    UPDATE lovecember_private.gifts SET completed = true
+    WHERE day = target_day AND gift_id = expected_gift_id AND opened_at IS NOT NULL
+    RETURNING * INTO entry;
+    IF NOT FOUND THEN
+      RAISE SQLSTATE 'PT409' USING MESSAGE = 'This day no longer has the opened gift';
+    END IF;
+    RETURN jsonb_build_object('day', entry.day, 'status', 'opened', 'gift', entry.gift, 'gift_id', entry.gift_id, 'completed', entry.completed, 'author', entry.author);
   END IF;
 
   IF action = 'delete' THEN
@@ -148,9 +189,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.lovecember_calendar(text, text, integer, text, uuid, text)
+REVOKE ALL ON FUNCTION public.lovecember_calendar(text, text, integer, text, uuid, text, text)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.lovecember_calendar(text, text, integer, text, uuid, text) TO anon;
+GRANT EXECUTE ON FUNCTION public.lovecember_calendar(text, text, integer, text, uuid, text, text) TO anon;
 
 NOTIFY pgrst, 'reload schema';
 
