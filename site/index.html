@@ -40,8 +40,6 @@
       </header>
       <div class="calendar-content">
         <div class="profile-bar">
-          <label for="author">Кто вы?</label>
-          <select id="author"><option value="">Выберите</option><option value="owner">Я</option><option value="margo">Марго</option></select>
           <button type="button" class="text-button" id="my-gifts">Мои подарки</button>
         </div>
         <div class="calendar-heading">
@@ -60,6 +58,7 @@
           <li><i class="legend-empty" aria-hidden="true"></i> Пусто</li>
           <li><i class="legend-sealed" aria-hidden="true"></i> Запечатан</li>
           <li><i class="legend-opened" aria-hidden="true">♥</i> Открыт</li>
+          <li><i class="legend-completed" aria-hidden="true">✓</i> Выполнено</li>
         </ul>
       </div>
     </section>
@@ -69,7 +68,6 @@
   <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
     <div class="sheet-content">
       <button type="button" class="close" id="close-sheet" aria-label="Закрыть">×</button>
-      <button type="button" class="text-button music-toggle sheet-music-toggle" aria-pressed="false"><span aria-hidden="true">♪</span> Музыка</button>
       <p id="sheet-date" class="sheet-date" hidden></p>
       <h2 id="sheet-title" tabindex="-1"></h2>
       <p id="sheet-copy" class="sheet-copy" hidden></p>
@@ -88,11 +86,11 @@
           <label for="confirm-pin">Повторите ПИН-код</label>
           <input id="confirm-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off">
         </div>
+        <label for="author">Кто вы?</label>
+        <select id="author" required><option value="">Выберите</option><option value="owner">Я</option><option value="margo">Марго</option></select>
         <button class="primary" id="access-submit" type="submit">Войти</button>
       </form>
       <form id="gift-form" hidden>
-        <label for="gift-author">Кто оставляет подарок?</label>
-        <select id="gift-author" required><option value="">Выберите</option><option value="owner">Я</option><option value="margo">Марго</option></select>
         <label for="gift" class="visually-hidden">Подарок одной строкой</label>
         <input id="gift" type="text" name="gift" required maxlength="160" autocomplete="off" placeholder="Например, ужин при свечах">
         <button class="primary" type="submit">Запечатать <span aria-hidden="true">♥</span></button>

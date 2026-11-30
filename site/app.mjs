@@ -29,22 +29,22 @@ const giftInput = get('gift');
 const done = get('sheet-done');
 const retry = get('sheet-retry');
 const authorSelect = get('author');
-const giftAuthor = get('gift-author');
 const personalList = get('personal-list');
 const completeGift = get('complete-gift');
 const assignAuthor = get('assign-author');
 let assignAction;
 let completionAction;
-try { authorSelect.value = localStorage.getItem('lovecember-author') || ''; } catch {}
-authorSelect.addEventListener('change', () => { try { localStorage.setItem('lovecember-author', authorSelect.value); } catch {} });
 
 const client = createCalendarClient(database);
 const storageKey = 'lovecember-pin';
 const legacyStorageKey = 'lovecember-access';
+const authorStorageKey = 'lovecember-session-author';
 const descriptions = { empty: 'пусто', sealed: 'подарок запечатан', opened: 'подарок открыт' };
 const weekdayNames = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
 
 let accessPin = readStoredValue(storageKey, isPin);
+let sessionAuthor = readStoredValue(authorStorageKey, (value) => ['owner', 'margo'].includes(value));
+if (!sessionAuthor) accessPin = '';
 let accessMode;
 let entries = new Map();
 let pending = false;
@@ -73,6 +73,14 @@ function rememberPin(value) {
   } catch {
     // The in-memory session is enough when the browser disables storage.
   }
+}
+
+function rememberAuthor(value) {
+  sessionAuthor = value;
+  try {
+    if (value) sessionStorage.setItem(authorStorageKey, value);
+    else sessionStorage.removeItem(authorStorageKey);
+  } catch {}
 }
 
 function display(element, value = '') {
@@ -153,6 +161,7 @@ function clearAccessForm() {
   legacyInput.value = '';
   pinInput.value = '';
   confirmInput.value = '';
+  authorSelect.value = '';
 }
 
 async function loadAccess() {
@@ -213,7 +222,6 @@ function showDay(day) {
   if (entry?.status === 'opened') return showGift(entry, true);
   if (entry?.status === 'sealed') return unwrap(day, entry.gift_id);
   giftInput.value = '';
-  giftAuthor.value = authorSelect.value;
   showSheet({
     title: 'Что в подарке?',
     date: `${day} декабря`,
@@ -241,13 +249,10 @@ function showGift(entry, canRemove = false) {
 
 
 function assignGiftAuthor(entry) {
-  if (!authorSelect.value) {
-    display(sheetError, 'Сначала выберите себя в календаре: Я или Марго.');
-    return;
-  }
+  if (!sessionAuthor) return openAccess();
   withRequest(async () => {
     try {
-      const updated = await client.assignAuthor(accessPin, entry.day, entry.gift_id, authorSelect.value);
+      const updated = await client.assignAuthor(accessPin, entry.day, entry.gift_id, sessionAuthor);
       entries.set(entry.day, updated);
       updateCalendar();
       showGift(updated, true);
@@ -275,13 +280,9 @@ function markCompleted(entry) {
 
 function showPersonalList() {
   if (!accessPin) return openAccess(get('my-gifts'));
-  if (!authorSelect.value) {
-    display(notice, 'Сначала выберите, кто вы: Я или Марго.');
-    authorSelect.focus();
-    return;
-  }
+  if (!sessionAuthor) return openAccess(get('my-gifts'));
   returnFocus = get('my-gifts');
-  const author = authorSelect.value;
+  const author = sessionAuthor;
   showSheet({ title: 'Загружаем ваши подарки…' });
   withRequest(async () => {
     try {
@@ -332,6 +333,7 @@ function applyEntries(result) {
 function loseAccess() {
   refreshSequence++;
   rememberPin('');
+  rememberAuthor('');
   entries.clear();
   display(giftOutput);
   updateCalendar();
@@ -406,6 +408,11 @@ accessForm.addEventListener('submit', (event) => {
   const creating = accessMode !== 'login';
   const previousKey = accessMode === 'migrate' ? legacyInput.value.trim() : undefined;
   const pin = pinInput.value;
+  const author = authorSelect.value;
+  if (!['owner', 'margo'].includes(author)) {
+    display(sheetError, 'Выберите, кто вы.');
+    return;
+  }
   if (!isPin(pin)) {
     display(sheetError, 'В ПИН-коде должно быть четыре цифры.');
     return;
@@ -423,6 +430,7 @@ accessForm.addEventListener('submit', (event) => {
     try {
       const result = creating ? await client.setPin(pin, previousKey) : await client.list(pin);
       rememberPin(pin);
+      rememberAuthor(author);
       clearAccessForm();
       applyEntries(result);
       sheet.close();
@@ -441,21 +449,15 @@ accessForm.addEventListener('submit', (event) => {
 giftForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const gift = giftInput.value.trim();
-  if (!giftAuthor.value) {
-    display(sheetError, 'Выберите, кто оставляет подарок.');
-    return;
-  }
   if (!gift) {
     display(sheetError, 'Введите подарок.');
     return;
   }
   const day = selectedDay;
-  authorSelect.value = giftAuthor.value;
-  authorSelect.dispatchEvent(new Event('change'));
   display(sheetError);
   withRequest(async () => {
     try {
-      const entry = await client.seal(accessPin, day, gift, authorSelect.value);
+      const entry = await client.seal(accessPin, day, gift, sessionAuthor);
       entries.set(day, entry);
       giftInput.value = '';
       updateCalendar();

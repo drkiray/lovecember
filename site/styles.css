@@ -298,7 +298,6 @@ h1:focus, h2:focus { outline: none; }
 }
 .sheet::backdrop { background: #1b0c12bd; }
 .sheet-content { position: relative; padding: 24px 22px; }
-.sheet-music-toggle { margin-block-start: -16px; }
 .sheet-date { margin: 2px 0 8px; }
 .sheet h2 { margin: 0 36px 0 0; font: 400 34px/1.04 var(--serif); letter-spacing: -.04em; }
 .sheet-copy { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
@@ -391,10 +390,11 @@ h1:focus, h2:focus { outline: none; }
 }
 
 .profile-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin: 1rem 0; }
-.profile-bar label { font-size: .85rem; }
-.profile-bar select, #gift-author { color: #f7e6d3; background: #482129; border: 1px solid #b7936c; border-radius: .6rem; padding: .55rem; font: inherit; }
-#gift-author { width: 100%; margin: .4rem 0 1rem; }
-.day.completed .day-mark { color: #f7d492; font-weight: bold; }
+#author { color: #f7e6d3; background: #482129; border: 1px solid #b7936c; border-radius: .6rem; padding: .55rem; font: inherit; }
+#author { width: 100%; min-height: 49px; }
+.day[data-status].completed { background: #214b39; border-color: #709784; color: #f2e8d6; }
+.day[data-status].completed .day-mark { color: #f7d492; font-weight: bold; }
+.legend-completed { background: #214b39; color: #f7d492; }
 .personal-list { text-align: left; max-height: 40vh; overflow-y: auto; margin: 1rem 0; }
 .personal-list p { padding: .65rem 0; border-bottom: 1px solid #a78068; overflow-wrap: anywhere; }
 #complete-gift { margin-bottom: .7rem; }
