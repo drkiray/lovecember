@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#271317">
   <meta name="description" content="Lovecember Advelendar — декабрьский календарь для двоих.">
   <title>Lovecember Advelendar</title>
-  <link rel="stylesheet" href="./styles.css?v=20261130-3">
-  <script type="module" src="./app.mjs?v=20261130-3"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261130-4">
+  <script type="module" src="./app.mjs?v=20261130-4"></script>
 </head>
 <body>
   <main>
@@ -90,6 +90,10 @@
       <button class="text-button" id="assign-author" type="button" hidden>Добавить в мой список</button>
       <div id="personal-list" class="personal-list" hidden></div>
       <button class="primary" id="complete-gift" type="button" hidden>Выполнено ✓</button>
+      <div id="unwrap-confirmation" class="unwrap-confirmation" hidden>
+        <button class="primary" id="confirm-unwrap" type="button">Да</button>
+        <button class="text-button" id="cancel-unwrap" type="button">Нет</button>
+      </div>
       <button class="primary" id="sheet-done" type="button" hidden>К календарю</button>
       <button class="primary" id="sheet-retry" type="button" hidden>Попробовать ещё раз</button>
       <p id="sheet-error" class="sheet-error" role="alert" hidden></p>

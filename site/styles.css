@@ -398,3 +398,7 @@ h1:focus, h2:focus { outline: none; }
 .personal-list { text-align: left; max-height: 40vh; overflow-y: auto; margin: 1rem 0; }
 .personal-list p { padding: .65rem 0; border-bottom: 1px solid #a78068; overflow-wrap: anywhere; }
 #complete-gift { margin-bottom: .7rem; }
+
+.unwrap-confirmation:not([hidden]) { display: flex; gap: 12px; align-items: center; margin-top: 20px; }
+.unwrap-confirmation .primary, .unwrap-confirmation .text-button { flex: 1; min-height: 48px; }
+.unwrap-confirmation .text-button { border: 1px solid var(--rule); border-radius: 4px; }

@@ -1,5 +1,5 @@
-import { database } from './config.mjs?v=20261130-3';
-import { createCalendarClient, isPassword } from './api.mjs?v=20261130-3';
+import { database } from './config.mjs?v=20261130-4';
+import { createCalendarClient, isPassword } from './api.mjs?v=20261130-4';
 
 const get = (id) => document.getElementById(id);
 const splash = get('splash');
@@ -24,6 +24,10 @@ const giftForm = get('gift-form');
 const giftInput = get('gift');
 const done = get('sheet-done');
 const retry = get('sheet-retry');
+const unwrapConfirmation = get('unwrap-confirmation');
+const confirmUnwrap = get('confirm-unwrap');
+const cancelUnwrap = get('cancel-unwrap');
+let unwrapAction;
 const authorSelect = get('author');
 const personalList = get('personal-list');
 const completeGift = get('complete-gift');
@@ -125,6 +129,8 @@ function updateCalendar() {
 }
 
 function showSheet({ title, date, copy, gift, form, canFinish, onRetry, onRemove }) {
+  unwrapConfirmation.hidden = true;
+  unwrapAction = undefined;
   personalList.hidden = true;
   personalList.replaceChildren();
   completeGift.hidden = true;
@@ -204,7 +210,13 @@ function showDay(day) {
   selectedDay = day;
   const entry = entries.get(day);
   if (entry?.status === 'opened') return showGift(entry, true);
-  if (entry?.status === 'sealed') return unwrap(day, entry.gift_id);
+  if (entry?.status === 'sealed') {
+    showSheet({ title: 'Вы точно хотите распаковать подарок?', date: `${day} декабря` });
+    unwrapAction = () => withRequest(() => unwrap(day, entry.gift_id));
+    unwrapConfirmation.hidden = false;
+    confirmUnwrap.focus({ preventScroll: true });
+    return;
+  }
   giftInput.value = '';
   showSheet({
     title: 'Что в подарке?',
@@ -343,7 +355,7 @@ async function withRequest(task) {
   pending = true;
   refreshSequence++;
   sheet.setAttribute('aria-busy', 'true');
-  const disabled = [get('close-sheet'), done, removeGift, completeGift, assignAuthor, ...sheet.querySelectorAll('button[type="submit"]')];
+  const disabled = [get('close-sheet'), done, removeGift, completeGift, assignAuthor, confirmUnwrap, cancelUnwrap, ...sheet.querySelectorAll('button[type="submit"]')];
   for (const item of disabled) item.disabled = true;
   try {
     await task();
@@ -485,6 +497,8 @@ connect.addEventListener('click', () => {
 get('close-sheet').addEventListener('click', () => sheet.close());
 done.addEventListener('click', () => sheet.close());
 retry.addEventListener('click', () => retryAction?.());
+confirmUnwrap.addEventListener('click', () => unwrapAction?.());
+cancelUnwrap.addEventListener('click', () => sheet.close());
 removeGift.addEventListener('click', () => removeAction?.());
 completeGift.addEventListener('click', () => completionAction?.());
 assignAuthor.addEventListener('click', () => assignAction?.());
@@ -500,6 +514,8 @@ sheet.addEventListener('close', () => {
   personalList.replaceChildren();
   personalList.hidden = true;
   completionAction = undefined;
+  unwrapAction = undefined;
+  unwrapConfirmation.hidden = true;
   removeAction = undefined;
   returnFocus?.focus({ preventScroll: true });
 });
