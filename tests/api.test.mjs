@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createCalendarClient, isAccessKey, isPin } from '../site/api.mjs';
+import { createCalendarClient, isAccessKey, isPassword } from '../site/api.mjs';
 
 const accessKey = 'efb3901f7c022578d498f726ee15bafbfb919ae1322a589823693b1b87394d10';
 const config = {
@@ -21,13 +21,10 @@ test('access keys accept exactly 64 hexadecimal characters', () => {
   assert.equal(isAccessKey('x'.repeat(64)), false);
 });
 
-test('PINs accept four ASCII digits including leading zeroes', () => {
-  assert.equal(isPin('0042'), true);
-  assert.equal(isPin('042'), false);
-  assert.equal(isPin('00422'), false);
-  assert.equal(isPin('００４２'), false);
-  assert.equal(isPin('0042\n'), false);
-  assert.equal(isPin(42), false);
+test('passwords accept only 32 base64url characters', () => {
+  assert.equal(isPassword('Abc_0123456789-0123456789-01234x'), true);
+  assert.equal(isPassword('0042'), false);
+  assert.equal(isPassword('x'.repeat(32) + '\n'), false);
 });
 
 test('checking setup state does not send a credential', async (t) => {
@@ -37,19 +34,6 @@ test('checking setup state does not send a credential', async (t) => {
   }));
 
   assert.deepEqual(await createCalendarClient(config).accessStatus(), { mode: 'setup' });
-});
-
-test('setting a PIN sends it separately from the existing key', async (t) => {
-  t.after(intercept(async (url, request) => {
-    assert.deepEqual(JSON.parse(request.body), {
-      access_key: accessKey,
-      action: 'set_pin',
-      new_pin: '0042',
-    });
-    return Response.json([]);
-  }));
-
-  assert.deepEqual(await createCalendarClient(config).setPin('0042', accessKey.toUpperCase()), []);
 });
 
 test('a seal sends a single gift to the private calendar RPC', async (t) => {

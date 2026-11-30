@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#271317">
   <meta name="description" content="Lovecember Advelendar — декабрьский календарь для двоих.">
   <title>Lovecember Advelendar</title>
-  <link rel="stylesheet" href="./styles.css?v=20261130-2">
-  <script type="module" src="./app.mjs?v=20261130-2"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261130-3">
+  <script type="module" src="./app.mjs?v=20261130-3"></script>
 </head>
 <body>
   <main>
@@ -76,18 +76,10 @@
         <button class="remove-gift" id="remove-gift" type="button" aria-label="Удалить подарок" title="Удалить подарок" hidden>×</button>
       </div>
       <form id="access-form" hidden>
-        <div id="legacy-access" hidden>
-          <label for="access-key">Прежний ключ</label>
-          <input id="access-key" type="password" autocapitalize="off" autocomplete="off" spellcheck="false">
-        </div>
-        <label for="access-pin">ПИН-код</label>
-        <input id="access-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off">
-        <div id="confirm-access" hidden>
-          <label for="confirm-pin">Повторите ПИН-код</label>
-          <input id="confirm-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off">
-        </div>
+        <label for="access-pin">Общий пароль</label>
+        <input id="access-pin" type="password" minlength="32" maxlength="32" required autocomplete="off" autocapitalize="off" spellcheck="false">
         <label for="author">Кто вы?</label>
-        <select id="author" required><option value="">Выберите</option><option value="owner">Я</option><option value="margo">Марго</option></select>
+        <select id="author" required><option value="">Выберите</option><option value="owner">Ярик</option><option value="margo">Марго</option></select>
         <button class="primary" id="access-submit" type="submit">Войти</button>
       </form>
       <form id="gift-form" hidden>

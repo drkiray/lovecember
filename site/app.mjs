@@ -1,5 +1,5 @@
-import { database } from './config.mjs?v=20261130-2';
-import { createCalendarClient, isAccessKey, isPin } from './api.mjs?v=20261130-2';
+import { database } from './config.mjs?v=20261130-3';
+import { createCalendarClient, isPassword } from './api.mjs?v=20261130-3';
 
 const get = (id) => document.getElementById(id);
 const splash = get('splash');
@@ -18,11 +18,7 @@ const giftCard = get('gift-card');
 const giftOutput = get('revealed-gift');
 const removeGift = get('remove-gift');
 const accessForm = get('access-form');
-const legacyAccess = get('legacy-access');
-const legacyInput = get('access-key');
 const pinInput = get('access-pin');
-const confirmAccess = get('confirm-access');
-const confirmInput = get('confirm-pin');
 const accessSubmit = get('access-submit');
 const giftForm = get('gift-form');
 const giftInput = get('gift');
@@ -36,13 +32,13 @@ let assignAction;
 let completionAction;
 
 const client = createCalendarClient(database);
-const storageKey = 'lovecember-pin';
-const legacyStorageKey = 'lovecember-access';
+const storageKey = 'lovecember-password';
+const legacyStorageKey = 'lovecember-pin';
 const authorStorageKey = 'lovecember-session-author';
 const descriptions = { empty: 'пусто', sealed: 'подарок запечатан', opened: 'подарок открыт' };
 const weekdayNames = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
 
-let accessPin = readStoredValue(storageKey, isPin);
+let accessPin = readStoredValue(storageKey, isPassword);
 let sessionAuthor = readStoredValue(authorStorageKey, (value) => ['owner', 'margo'].includes(value));
 if (!sessionAuthor) accessPin = '';
 let accessMode;
@@ -158,9 +154,7 @@ function openAccess(trigger = connect) {
 }
 
 function clearAccessForm() {
-  legacyInput.value = '';
   pinInput.value = '';
-  confirmInput.value = '';
   authorSelect.value = '';
 }
 
@@ -169,24 +163,14 @@ async function loadAccess() {
   showSheet({ title: 'Проверяем доступ…' });
   try {
     const { mode } = await client.accessStatus();
-    if (!['setup', 'migrate', 'login'].includes(mode)) throw new Error('Unknown calendar access mode');
-
+    if (mode === 'setup_required') {
+      showSheet({ title: 'Нужна настройка', copy: 'Пароль календаря ещё не настроен владельцем.', canFinish: true });
+      return;
+    }
+    if (mode !== 'login') throw new Error('Unknown calendar access mode');
     accessMode = mode;
-    const creating = mode !== 'login';
-    const migrating = mode === 'migrate';
-    legacyAccess.hidden = !migrating;
-    legacyInput.required = migrating;
-    if (migrating) legacyInput.value = readStoredValue(legacyStorageKey, isAccessKey);
-    confirmAccess.hidden = !creating;
-    confirmInput.required = creating;
-    accessSubmit.textContent = creating ? 'Сохранить ПИН-код' : 'Войти';
-    showSheet({
-      title: creating ? 'Задайте общий ПИН-код' : 'Только для двоих',
-      copy: migrating ? 'Введите прежний ключ и придумайте ПИН-код из четырёх цифр.'
-        : creating ? 'Придумайте ПИН-код из четырёх цифр для вас двоих.'
-          : 'Введите общий ПИН-код, чтобы увидеть календарь.',
-      form: 'access',
-    });
+    accessSubmit.textContent = 'Войти';
+    showSheet({ title: 'Только для двоих', copy: 'Введите общий пароль календаря.', form: 'access' });
   } catch {
     showSheet({
       title: 'Календарь недоступен',
@@ -337,7 +321,7 @@ function loseAccess() {
   entries.clear();
   display(giftOutput);
   updateCalendar();
-  display(notice, 'Войдите по общему ПИН-коду, чтобы увидеть подарки.');
+  display(notice, 'Войдите по общему паролю, чтобы увидеть подарки.');
   if (sheet.open) return pending ? loadAccess() : openAccess(returnFocus);
 }
 
@@ -405,43 +389,27 @@ async function unwrap(day, giftId) {
 
 accessForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  const creating = accessMode !== 'login';
-  const previousKey = accessMode === 'migrate' ? legacyInput.value.trim() : undefined;
   const pin = pinInput.value;
   const author = authorSelect.value;
   if (!['owner', 'margo'].includes(author)) {
     display(sheetError, 'Выберите, кто вы.');
     return;
   }
-  if (!isPin(pin)) {
-    display(sheetError, 'В ПИН-коде должно быть четыре цифры.');
-    return;
-  }
-  if (creating && pin !== confirmInput.value) {
-    display(sheetError, 'ПИН-коды не совпадают.');
-    return;
-  }
-  if (accessMode === 'migrate' && !isAccessKey(previousKey)) {
-    display(sheetError, 'Проверьте прежний ключ. В нём 64 символа.');
+  if (!isPassword(pin)) {
+    display(sheetError, 'Введите общий пароль календаря целиком.');
     return;
   }
   display(sheetError);
   withRequest(async () => {
     try {
-      const result = creating ? await client.setPin(pin, previousKey) : await client.list(pin);
+      const result = await client.list(pin);
       rememberPin(pin);
       rememberAuthor(author);
       clearAccessForm();
       applyEntries(result);
       sheet.close();
     } catch (error) {
-      if (creating && error.code === 'PT409') {
-        await loadAccess();
-        if (accessMode === 'login') display(sheetError, 'ПИН-код уже задан. Введите его, чтобы войти.');
-        return;
-      }
-      const denied = accessMode === 'migrate' ? 'Прежний ключ не подошёл.' : 'Этот ПИН-код не подошёл.';
-      display(sheetError, error.code === 'PT401' ? denied : 'Календарь недоступен. Попробуйте ещё раз.');
+      display(sheetError, error.code === 'PT401' ? 'Пароль не подошёл.' : 'Календарь недоступен. Попробуйте ещё раз.');
     }
   });
 });

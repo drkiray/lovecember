@@ -4,8 +4,8 @@ export function isAccessKey(value) {
   return typeof value === 'string' && /^[0-9a-f]{64}$/i.test(value);
 }
 
-export function isPin(value) {
-  return typeof value === 'string' && /^[0-9]{4}$/.test(value);
+export function isPassword(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{32}$/.test(value);
 }
 
 export function createCalendarClient({ url, publishableKey }) {
@@ -21,7 +21,7 @@ export function createCalendarClient({ url, publishableKey }) {
         method: 'POST',
         headers: { apikey: publishableKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          access_key: accessKey?.toLowerCase() ?? null,
+          access_key: accessKey ?? null,
           action,
           target_day: targetDay,
           ...fields,
@@ -46,7 +46,6 @@ export function createCalendarClient({ url, publishableKey }) {
 
   return {
     accessStatus: () => request(null, 'access_status'),
-    setPin: (pin, previousKey) => request(previousKey, 'set_pin', undefined, { new_pin: pin }),
     list: (key) => request(key, 'list'),
     seal: (key, day, gift, author) => request(key, 'seal', day, { gift_text: gift.trim(), gift_author: author }),
     mine: (key, author) => request(key, 'mine', undefined, { gift_author: author }),

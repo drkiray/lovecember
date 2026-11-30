@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS lovecember_private.access (
 );
 
 ALTER TABLE lovecember_private.access
-  ADD COLUMN IF NOT EXISTS pin_set boolean NOT NULL DEFAULT false;
+  ADD COLUMN IF NOT EXISTS pin_set boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS strong_key boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS lovecember_private.gifts (
   day integer PRIMARY KEY CHECK (day BETWEEN 1 AND 31),
@@ -46,44 +47,18 @@ AS $$
 DECLARE
   entry lovecember_private.gifts%ROWTYPE;
   clean_gift text;
-  pin_hash bytea;
   using_pin boolean;
 BEGIN
   IF action = 'access_status' THEN
-    RETURN jsonb_build_object('mode', COALESCE((
-      SELECT CASE WHEN pin_set THEN 'login' ELSE 'migrate' END
-      FROM lovecember_private.access
-    ), 'setup'));
+    RETURN jsonb_build_object('mode', CASE WHEN EXISTS (
+      SELECT 1 FROM lovecember_private.access WHERE strong_key
+    ) THEN 'login' ELSE 'setup_required' END);
   END IF;
 
-  IF action = 'set_pin' THEN
-    IF new_pin IS NULL OR new_pin !~ '^[0-9]{4}$' THEN
-      RAISE SQLSTATE 'PT400' USING MESSAGE = 'PIN must contain exactly four digits';
-    END IF;
-
-    pin_hash := sha256(convert_to(new_pin, 'UTF8'));
-    UPDATE lovecember_private.access SET key_hash = pin_hash, pin_set = true
-    WHERE NOT pin_set AND access_key ~* '^[0-9a-f]{64}$'
-      AND key_hash = sha256(convert_to(lower(access_key), 'UTF8'));
-
-    IF NOT FOUND THEN
-      INSERT INTO lovecember_private.access (key_hash, pin_set) VALUES (pin_hash, true)
-      ON CONFLICT (singleton) DO NOTHING;
-      IF NOT FOUND THEN
-        IF EXISTS (SELECT 1 FROM lovecember_private.access WHERE pin_set) THEN
-          RAISE SQLSTATE 'PT409' USING MESSAGE = 'Calendar PIN is already set';
-        END IF;
-        RAISE SQLSTATE 'PT401' USING MESSAGE = 'Calendar access denied';
-      END IF;
-    END IF;
-
-    access_key := new_pin;
-    action := 'list';
-  END IF;
-
-  SELECT pin_set INTO using_pin FROM lovecember_private.access
-  WHERE key_hash = sha256(convert_to(lower(access_key), 'UTF8'))
-    AND (CASE WHEN pin_set THEN access_key ~ '^[0-9]{4}$' ELSE access_key ~* '^[0-9a-f]{64}$' END);
+  -- Only a randomly generated 192-bit shared password is accepted.
+  SELECT true INTO using_pin FROM lovecember_private.access
+  WHERE strong_key AND access_key ~ '^[A-Za-z0-9_-]{32}$'
+    AND key_hash = sha256(convert_to(access_key, 'UTF8'));
   IF NOT FOUND THEN
     RAISE SQLSTATE 'PT401' USING MESSAGE = 'Calendar access denied';
   END IF;
