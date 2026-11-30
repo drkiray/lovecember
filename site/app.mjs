@@ -1,5 +1,5 @@
-import { database } from './config.mjs';
-import { createCalendarClient, isAccessKey, isPin } from './api.mjs';
+import { database } from './config.mjs?v=20261130-2';
+import { createCalendarClient, isAccessKey, isPin } from './api.mjs?v=20261130-2';
 
 const get = (id) => document.getElementById(id);
 const splash = get('splash');
