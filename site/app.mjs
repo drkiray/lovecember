@@ -1,5 +1,5 @@
-import { database } from './config.mjs?v=20261130-4';
-import { createCalendarClient, isPassword } from './api.mjs?v=20261130-4';
+import { database } from './config.mjs?v=20261204-1';
+import { createCalendarClient, isPassword } from './api.mjs?v=20261204-1';
 
 const get = (id) => document.getElementById(id);
 const splash = get('splash');
@@ -55,32 +55,43 @@ let retryAction;
 let removeAction;
 
 function readStoredValue(key, validate) {
-  try {
-    const value = sessionStorage.getItem(key);
-    return validate(value) ? value : '';
-  } catch {
-    return '';
+  // Migrate an existing signed-in tab after the first upgrade.
+  for (const storageName of ['localStorage', 'sessionStorage']) {
+    try {
+      const value = window[storageName].getItem(key);
+      if (validate(value)) return value;
+    } catch {}
   }
+  return '';
 }
 
 function rememberPin(value) {
   accessPin = value;
   try {
-    if (value) {
-      sessionStorage.setItem(storageKey, value);
-      sessionStorage.removeItem(legacyStorageKey);
-    } else sessionStorage.removeItem(storageKey);
+    if (value) localStorage.setItem(storageKey, value);
+    else localStorage.removeItem(storageKey);
   } catch {
-    // The in-memory session is enough when the browser disables storage.
+    // The in-memory session remains usable when persistent storage is blocked.
   }
+  try {
+    sessionStorage.removeItem(storageKey);
+    sessionStorage.removeItem(legacyStorageKey);
+  } catch {}
 }
 
 function rememberAuthor(value) {
   sessionAuthor = value;
   try {
-    if (value) sessionStorage.setItem(authorStorageKey, value);
-    else sessionStorage.removeItem(authorStorageKey);
+    if (value) localStorage.setItem(authorStorageKey, value);
+    else localStorage.removeItem(authorStorageKey);
   } catch {}
+  try { sessionStorage.removeItem(authorStorageKey); } catch {}
+}
+
+// Persist credentials from a session that was already authenticated before the update.
+if (accessPin && sessionAuthor) {
+  rememberPin(accessPin);
+  rememberAuthor(sessionAuthor);
 }
 
 function display(element, value = '') {
@@ -518,6 +529,12 @@ sheet.addEventListener('close', () => {
   unwrapConfirmation.hidden = true;
   removeAction = undefined;
   returnFocus?.focus({ preventScroll: true });
+});
+
+window.addEventListener('storage', (event) => {
+  if ((event.key === storageKey && event.newValue === null) || event.key === null) {
+    if (accessPin) loseAccess();
+  }
 });
 
 document.addEventListener('visibilitychange', refresh);
