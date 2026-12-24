@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#271317">
   <meta name="description" content="Lovecember Advelendar — декабрьский календарь для двоих.">
   <title>Lovecember Advelendar</title>
-  <link rel="stylesheet" href="./styles.css?v=20261204-1">
-  <script type="module" src="./app.mjs?v=20261204-1"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261205-1">
+  <script type="module" src="./app.mjs?v=20261205-1"></script>
 </head>
 <body>
   <main>
@@ -41,6 +41,7 @@
       <div class="calendar-content">
         <div class="profile-bar">
           <button type="button" class="text-button" id="my-gifts">Мои подарки</button>
+          <button type="button" class="text-button" id="opened-gifts">Открытые подарки</button>
         </div>
         <div class="calendar-heading">
           <p class="year">2026</p>
@@ -89,6 +90,17 @@
       </form>
       <button class="text-button" id="assign-author" type="button" hidden>Добавить в мой список</button>
       <div id="personal-list" class="personal-list" hidden></div>
+      <ul id="opened-list" class="opened-list" hidden></ul>
+      <template id="opened-row">
+        <li>
+          <div>
+            <small></small>
+            <p></p>
+          </div>
+          <button type="button" class="mark-complete">Выполнено</button>
+          <span class="completed-label" hidden>✓ Выполнено</span>
+        </li>
+      </template>
       <button class="primary" id="complete-gift" type="button" hidden>Выполнено ✓</button>
       <div id="unwrap-confirmation" class="unwrap-confirmation" hidden>
         <button class="primary" id="confirm-unwrap" type="button">Да</button>

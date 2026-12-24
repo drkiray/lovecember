@@ -30,6 +30,9 @@ const cancelUnwrap = get('cancel-unwrap');
 let unwrapAction;
 const authorSelect = get('author');
 const personalList = get('personal-list');
+const openedGifts = get('opened-gifts');
+const openedList = get('opened-list');
+const openedRow = get('opened-row');
 const completeGift = get('complete-gift');
 const assignAuthor = get('assign-author');
 let assignAction;
@@ -136,6 +139,7 @@ function updateCalendar() {
     else button.removeAttribute('aria-current');
   }
   connect.hidden = !client;
+  openedGifts.hidden = !client;
   connect.textContent = accessPin ? 'Выйти' : 'Войти';
 }
 
@@ -144,6 +148,8 @@ function showSheet({ title, date, copy, gift, form, canFinish, onRetry, onRemove
   unwrapAction = undefined;
   personalList.hidden = true;
   personalList.replaceChildren();
+  openedList.hidden = true;
+  openedList.replaceChildren();
   completeGift.hidden = true;
   assignAuthor.hidden = true;
   assignAction = undefined;
@@ -272,17 +278,76 @@ function assignGiftAuthor(entry) {
 
 function markCompleted(entry) {
   if (pending) return;
+  display(sheetError);
   withRequest(async () => {
+    const sequence = refreshSequence;
     try {
       const updated = await client.complete(accessPin, entry.day, entry.gift_id);
+      if (sequence !== refreshSequence) return;
       entries.set(entry.day, updated);
       updateCalendar();
-      showGift(updated, true);
+      if (openedList.hidden) showGift(updated, true);
+      else renderOpenedList();
     } catch (error) {
+      if (sequence !== refreshSequence) return;
       if (error.code === 'PT401') return loseAccess();
+      if (error.code === 'PT409' && !openedList.hidden) {
+        display(sheetError, `Подарок на ${entry.day} декабря изменился. Отметку не сохранили.`);
+        setTimeout(refresh, 0);
+        return;
+      }
       display(sheetError, error.code === 'PT409' ? 'Подарок изменился. Откройте дату снова.' : 'Не удалось сохранить отметку. Попробуйте ещё раз.');
     }
   });
+}
+
+function loadOpenedList() {
+  if (!accessPin) return openAccess(openedGifts);
+  returnFocus = openedGifts;
+  showSheet({ title: 'Загружаем подарки…' });
+  withRequest(async () => {
+    const sequence = refreshSequence;
+    try {
+      const result = await client.list(accessPin);
+      if (sequence !== refreshSequence) return;
+      showOpenedList(result);
+    } catch (error) {
+      if (sequence !== refreshSequence) return;
+      if (error.code === 'PT401') return loseAccess();
+      showSheet({ title: 'Список недоступен', copy: 'Проверьте связь и попробуйте ещё раз.', onRetry: loadOpenedList });
+    }
+  });
+}
+
+function showOpenedList(result) {
+  showSheet({ title: 'Открытые подарки', canFinish: true });
+  openedList.hidden = false;
+  applyEntries(result);
+}
+
+function renderOpenedList() {
+  const gifts = [...entries.values()].filter((entry) => entry.status === 'opened');
+  display(sheetCopy, gifts.length ? '' : 'Вы ещё не открыли ни одного подарка.');
+  const authors = { owner: 'Ярик', margo: 'Марго' };
+  gifts.forEach((entry, index) => {
+    // Keep existing rows mounted so a refresh preserves the scroll position and focus.
+    let row = openedList.children[index];
+    if (!row || row.dataset.giftId !== entry.gift_id) {
+      row = openedRow.content.firstElementChild.cloneNode(true);
+      row.dataset.giftId = entry.gift_id;
+      row.querySelector('p').textContent = entry.gift;
+      const button = row.querySelector('button');
+      button.setAttribute('aria-label', `Отметить подарок на ${entry.day} декабря как выполненный`);
+      button.addEventListener('click', () => markCompleted(entry));
+      if (openedList.children[index]) openedList.children[index].replaceWith(row);
+      else openedList.append(row);
+    }
+    const author = authors[entry.author];
+    row.querySelector('small').textContent = `${entry.day} декабря${author ? ' · ' + author : ''}`;
+    row.querySelector('button').hidden = entry.completed;
+    row.querySelector('.completed-label').hidden = !entry.completed;
+  });
+  while (openedList.children.length > gifts.length) openedList.lastElementChild.remove();
 }
 
 function showPersonalList() {
@@ -335,6 +400,7 @@ function applyEntries(result) {
   entries = new Map(result.map((entry) => [entry.day, entry]));
   display(notice);
   updateCalendar();
+  if (!openedList.hidden) renderOpenedList();
 }
 
 function loseAccess() {
@@ -366,7 +432,7 @@ async function withRequest(task) {
   pending = true;
   refreshSequence++;
   sheet.setAttribute('aria-busy', 'true');
-  const disabled = [get('close-sheet'), done, removeGift, completeGift, assignAuthor, confirmUnwrap, cancelUnwrap, ...sheet.querySelectorAll('button[type="submit"]')];
+  const disabled = sheet.querySelectorAll('button');
   for (const item of disabled) item.disabled = true;
   try {
     await task();
@@ -429,6 +495,7 @@ accessForm.addEventListener('submit', (event) => {
       rememberPin(pin);
       rememberAuthor(author);
       clearAccessForm();
+      if (returnFocus === openedGifts) return showOpenedList(result);
       applyEntries(result);
       sheet.close();
     } catch (error) {
@@ -514,6 +581,7 @@ removeGift.addEventListener('click', () => removeAction?.());
 completeGift.addEventListener('click', () => completionAction?.());
 assignAuthor.addEventListener('click', () => assignAction?.());
 get('my-gifts').addEventListener('click', showPersonalList);
+openedGifts.addEventListener('click', loadOpenedList);
 sheet.addEventListener('cancel', (event) => {
   if (pending) event.preventDefault();
 });
@@ -524,6 +592,8 @@ sheet.addEventListener('close', () => {
   giftCard.hidden = true;
   personalList.replaceChildren();
   personalList.hidden = true;
+  openedList.replaceChildren();
+  openedList.hidden = true;
   completionAction = undefined;
   unwrapAction = undefined;
   unwrapConfirmation.hidden = true;
