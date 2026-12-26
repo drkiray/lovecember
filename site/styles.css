@@ -397,8 +397,30 @@ h1:focus, h2:focus { outline: none; }
 .legend-completed { background: #214b39; color: #f7d492; }
 .personal-list { text-align: left; max-height: 40vh; overflow-y: auto; margin: 1rem 0; }
 .personal-list p { padding: .65rem 0; border-bottom: 1px solid #a78068; overflow-wrap: anywhere; }
+.opened-filters {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--night);
+}
+.opened-filters button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: clamp(12px, 3.5vw, 14px);
+}
+.opened-filters button[aria-pressed="true"] { background: #efcab4; color: var(--ink); }
+.opened-filters button:focus-visible { outline-offset: 0; }
 .opened-list {
   max-height: 50vh;
+  max-height: clamp(140px, 100dvh - 310px, 50vh);
   overflow-y: auto;
   margin: 16px 0 0;
   padding: 0;

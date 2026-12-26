@@ -31,8 +31,11 @@ let unwrapAction;
 const authorSelect = get('author');
 const personalList = get('personal-list');
 const openedGifts = get('opened-gifts');
+const openedPanel = get('opened-panel');
+const openedFilters = get('opened-filters').querySelectorAll('button');
 const openedList = get('opened-list');
 const openedRow = get('opened-row');
+let openedFilter = 'all';
 const completeGift = get('complete-gift');
 const assignAuthor = get('assign-author');
 let assignAction;
@@ -148,7 +151,7 @@ function showSheet({ title, date, copy, gift, form, canFinish, onRetry, onRemove
   unwrapAction = undefined;
   personalList.hidden = true;
   personalList.replaceChildren();
-  openedList.hidden = true;
+  openedPanel.hidden = true;
   openedList.replaceChildren();
   completeGift.hidden = true;
   assignAuthor.hidden = true;
@@ -286,12 +289,12 @@ function markCompleted(entry) {
       if (sequence !== refreshSequence) return;
       entries.set(entry.day, updated);
       updateCalendar();
-      if (openedList.hidden) showGift(updated, true);
+      if (openedPanel.hidden) showGift(updated, true);
       else renderOpenedList();
     } catch (error) {
       if (sequence !== refreshSequence) return;
       if (error.code === 'PT401') return loseAccess();
-      if (error.code === 'PT409' && !openedList.hidden) {
+      if (error.code === 'PT409' && !openedPanel.hidden) {
         display(sheetError, `Подарок на ${entry.day} декабря изменился. Отметку не сохранили.`);
         setTimeout(refresh, 0);
         return;
@@ -321,13 +324,27 @@ function loadOpenedList() {
 
 function showOpenedList(result) {
   showSheet({ title: 'Открытые подарки', canFinish: true });
-  openedList.hidden = false;
+  openedFilter = 'all';
+  openedPanel.hidden = false;
   applyEntries(result);
 }
 
 function renderOpenedList() {
-  const gifts = [...entries.values()].filter((entry) => entry.status === 'opened');
-  display(sheetCopy, gifts.length ? '' : 'Вы ещё не открыли ни одного подарка.');
+  for (const button of openedFilters) {
+    button.setAttribute('aria-pressed', String(button.value === openedFilter));
+  }
+  const gifts = [...entries.values()].filter((entry) => {
+    if (entry.status !== 'opened') return false;
+    if (openedFilter === 'completed') return entry.completed;
+    if (openedFilter === 'pending') return !entry.completed;
+    return true;
+  });
+  const emptyMessages = {
+    all: 'Вы ещё не открыли ни одного подарка.',
+    pending: 'Нет невыполненных подарков.',
+    completed: 'Пока нет выполненных подарков.',
+  };
+  display(get('opened-empty'), gifts.length ? '' : emptyMessages[openedFilter]);
   const authors = { owner: 'Ярик', margo: 'Марго' };
   gifts.forEach((entry, index) => {
     // Keep existing rows mounted so a refresh preserves the scroll position and focus.
@@ -400,7 +417,7 @@ function applyEntries(result) {
   entries = new Map(result.map((entry) => [entry.day, entry]));
   display(notice);
   updateCalendar();
-  if (!openedList.hidden) renderOpenedList();
+  if (!openedPanel.hidden) renderOpenedList();
 }
 
 function loseAccess() {
@@ -582,6 +599,14 @@ completeGift.addEventListener('click', () => completionAction?.());
 assignAuthor.addEventListener('click', () => assignAction?.());
 get('my-gifts').addEventListener('click', showPersonalList);
 openedGifts.addEventListener('click', loadOpenedList);
+for (const button of openedFilters) {
+  button.addEventListener('click', () => {
+    if (openedFilter === button.value) return;
+    openedFilter = button.value;
+    openedList.scrollTop = 0;
+    renderOpenedList();
+  });
+}
 sheet.addEventListener('cancel', (event) => {
   if (pending) event.preventDefault();
 });
@@ -593,7 +618,7 @@ sheet.addEventListener('close', () => {
   personalList.replaceChildren();
   personalList.hidden = true;
   openedList.replaceChildren();
-  openedList.hidden = true;
+  openedPanel.hidden = true;
   completionAction = undefined;
   unwrapAction = undefined;
   unwrapConfirmation.hidden = true;
